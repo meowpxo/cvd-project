@@ -25,7 +25,8 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, roc_auc_score, classification_report
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DATA_PATH = os.path.join(BASE_DIR, "data", "cardio_train.csv")
+DATA_PKL_PATH = os.path.join(BASE_DIR, "data", "cardio_train.pkl")
+DATA_CSV_PATH = os.path.join(BASE_DIR, "data", "cardio_train.csv")
 MODEL_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(MODEL_DIR, "model.pkl")
 SCALER_PATH = os.path.join(MODEL_DIR, "scaler.pkl")
@@ -37,16 +38,18 @@ FEATURE_COLUMNS = [
 ]
 
 
-def load_dataset(path=DATA_PATH):
-    if not os.path.exists(path):
-        raise FileNotFoundError(
-            f"Dataset not found at {path}.\n"
-            "Download cardio_train.csv from Kaggle (sulianova/cardiovascular-disease-dataset) "
-            "and place it there, or run generate_synthetic_data.py first for a quick test run."
-        )
-    # try common separators (real Kaggle file uses ';')
-    df = pd.read_csv(path, sep=None, engine="python")
-    return df
+def load_dataset():
+    # Prefer the pkl file (faster to load); fall back to CSV
+    if os.path.exists(DATA_PKL_PATH):
+        print(f"Loading dataset from pickle: {DATA_PKL_PATH}")
+        return pd.read_pickle(DATA_PKL_PATH)
+    if os.path.exists(DATA_CSV_PATH):
+        print(f"Loading dataset from CSV: {DATA_CSV_PATH}")
+        return pd.read_csv(DATA_CSV_PATH, sep=None, engine="python")
+    raise FileNotFoundError(
+        f"Dataset not found. Expected cardio_train.pkl (or .csv) in:\n  {BASE_DIR}/data/\n"
+        "Place cardio_train.pkl there to proceed."
+    )
 
 
 def preprocess(df):
@@ -70,7 +73,7 @@ def preprocess(df):
 
 
 def train():
-    df = load_dataset()
+    df = load_dataset()  # loads from .pkl if available, else .csv
     X, y = preprocess(df)
 
     X_train, X_test, y_train, y_test = train_test_split(

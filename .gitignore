@@ -19,7 +19,7 @@ local_settings.py
 media/
 staticfiles/
 
-# Dataset (large file — download separately)
+# Raw CSV dataset (use cardio_train.pkl instead)
 **/data/cardio_train.csv
 
 # OS
