@@ -1,0 +1,132 @@
+{% extends "prediction/base.html" %}
+{% block title %}Predict{% endblock %}
+{% block content %}
+
+{% if form %}
+<div class="card p-4">
+    <h3 class="mb-3">Enter Your Information</h3>
+    <form method="post" novalidate>
+        {% csrf_token %}
+
+        <h5 class="mt-2 text-muted">Personal Details</h5>
+        <div class="row mb-3">
+            <div class="col-md-3">
+                <label class="form-label">{{ form.age_years.label }}</label>
+                {{ form.age_years }}
+                {% if form.age_years.errors %}<div class="text-danger small">{{ form.age_years.errors }}</div>{% endif %}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">{{ form.gender.label }}</label>
+                {{ form.gender }}
+                {% if form.gender.errors %}<div class="text-danger small">{{ form.gender.errors }}</div>{% endif %}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">{{ form.height_cm.label }}</label>
+                {{ form.height_cm }}
+                {% if form.height_cm.errors %}<div class="text-danger small">{{ form.height_cm.errors }}</div>{% endif %}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">{{ form.weight_kg.label }}</label>
+                {{ form.weight_kg }}
+                {% if form.weight_kg.errors %}<div class="text-danger small">{{ form.weight_kg.errors }}</div>{% endif %}
+            </div>
+        </div>
+
+        <h5 class="mt-3 text-muted">Clinical Readings <small class="fs-6 fw-normal">(from home monitoring devices / health records)</small></h5>
+        <div class="row mb-3">
+            <div class="col-md-3">
+                <label class="form-label">{{ form.systolic_bp.label }}</label>
+                {{ form.systolic_bp }}
+                {% if form.systolic_bp.errors %}<div class="text-danger small">{{ form.systolic_bp.errors }}</div>{% endif %}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">{{ form.diastolic_bp.label }}</label>
+                {{ form.diastolic_bp }}
+                {% if form.diastolic_bp.errors %}<div class="text-danger small">{{ form.diastolic_bp.errors }}</div>{% endif %}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">{{ form.cholesterol_level.label }}</label>
+                {{ form.cholesterol_level }}
+                {% if form.cholesterol_level.errors %}<div class="text-danger small">{{ form.cholesterol_level.errors }}</div>{% endif %}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">{{ form.glucose_level.label }}</label>
+                {{ form.glucose_level }}
+                {% if form.glucose_level.errors %}<div class="text-danger small">{{ form.glucose_level.errors }}</div>{% endif %}
+            </div>
+        </div>
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <label class="form-label">{{ form.uric_acid.label }}</label>
+                {{ form.uric_acid }}
+                <div class="form-text">Normal range: 2.4–6.0 (female), 3.4–7.0 (male) mg/dL</div>
+                {% if form.uric_acid.errors %}<div class="text-danger small">{{ form.uric_acid.errors }}</div>{% endif %}
+            </div>
+        </div>
+
+        <h5 class="mt-3 text-muted">Non-Clinical Factors <small class="fs-6 fw-normal">(lifestyle & personal information)</small></h5>
+        <div class="row mb-3">
+            <div class="col-md-3">
+                <label class="form-label">{{ form.physical_activity.label }}</label>
+                {{ form.physical_activity }}
+                <div class="form-text">0 = Lower &nbsp;|&nbsp; 1 = Middle &nbsp;|&nbsp; 2 = Higher</div>
+                {% if form.physical_activity.errors %}<div class="text-danger small">{{ form.physical_activity.errors }}</div>{% endif %}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">{{ form.lifestyle.label }}</label>
+                {{ form.lifestyle }}
+                <div class="form-text">Overall healthy lifestyle score</div>
+                {% if form.lifestyle.errors %}<div class="text-danger small">{{ form.lifestyle.errors }}</div>{% endif %}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">{{ form.smoking_level.label }}</label>
+                {{ form.smoking_level }}
+                <div class="form-text">0 = Non-smoker &nbsp;|&nbsp; 1 = Occasional &nbsp;|&nbsp; 2 = Regular</div>
+                {% if form.smoking_level.errors %}<div class="text-danger small">{{ form.smoking_level.errors }}</div>{% endif %}
+            </div>
+            <div class="col-md-3 d-flex flex-column justify-content-center">
+                <div class="form-check mt-3">
+                    {{ form.genetic }}
+                    <label class="form-check-label">{{ form.genetic.label }}</label>
+                </div>
+                {% if form.genetic.errors %}<div class="text-danger small">{{ form.genetic.errors }}</div>{% endif %}
+            </div>
+        </div>
+
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <button type="submit" class="btn btn-primary mt-2">Get My Prediction</button>
+    </form>
+</div>
+{% endif %}
+
+{% if result %}
+<div class="card p-4 mt-4">
+    <h3>Your Result</h3>
+    <p class="fs-5">
+        Predicted category:
+        <span class="{% if result.prediction_probability < 0.33 %}risk-lower{% elif result.prediction_probability < 0.66 %}risk-moderate{% else %}risk-higher{% endif %}">
+            {{ result.risk_label }}
+        </span>
+    </p>
+    <p>Estimated probability: {{ result.prediction_probability|floatformat:2 }}</p>
+    <hr>
+    <h6>Inputs Summary</h6>
+    <ul class="list-unstyled small text-muted">
+        <li><strong>Age:</strong> {{ result.age_years }} years &nbsp;|&nbsp; <strong>Sex:</strong> {{ result.get_gender_display }}</li>
+        <li><strong>Height:</strong> {{ result.height_cm }} cm &nbsp;|&nbsp; <strong>Weight:</strong> {{ result.weight_kg }} kg</li>
+        <li><strong>BP:</strong> {{ result.systolic_bp }}/{{ result.diastolic_bp }} mmHg &nbsp;|&nbsp; <strong>Cholesterol:</strong> {{ result.get_cholesterol_level_display }} &nbsp;|&nbsp; <strong>Glucose:</strong> {{ result.get_glucose_level_display }}</li>
+        <li><strong>Uric Acid:</strong> {{ result.uric_acid }} mg/dL</li>
+        <li><strong>Physical Activity:</strong> {{ result.get_physical_activity_display }} &nbsp;|&nbsp; <strong>Lifestyle:</strong> {{ result.get_lifestyle_display }} &nbsp;|&nbsp; <strong>Smoking:</strong> {{ result.get_smoking_level_display }}</li>
+        <li><strong>Genetic (family history):</strong> {% if result.genetic %}Yes{% else %}No{% endif %}</li>
+    </ul>
+    <p class="disclaimer mt-2">
+        This result is a preliminary, educational estimate generated by a machine learning model and does
+        <strong>not</strong> constitute a medical diagnosis. Please consult a qualified healthcare professional.
+    </p>
+</div>
+{% endif %}
+
+{% endblock %}

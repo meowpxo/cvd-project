@@ -1,0 +1,18 @@
+{% extends "prediction/base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<div class="p-5 mb-4 bg-white rounded-3 card">
+    <div class="container-fluid py-4">
+        <h1 class="display-6">Home-Based Cardiovascular Disease Prediction</h1>
+        <p class="col-md-9 fs-5">
+            Enter a few clinical readings (blood pressure, cholesterol, glucose) that you can measure at home,
+            along with some basic lifestyle information, to get a preliminary estimate of your cardiovascular
+            disease risk category.
+        </p>
+        <a href="{% url 'predict' %}" class="btn btn-primary btn-lg">Start a Prediction</a>
+        <p class="disclaimer mt-3">
+            This is a screening and educational tool only. It does not replace professional medical diagnosis.
+        </p>
+    </div>
+</div>
+{% endblock %}
