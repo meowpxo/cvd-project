@@ -21,14 +21,10 @@
                 {% if form.gender.errors %}<div class="text-danger small">{{ form.gender.errors }}</div>{% endif %}
             </div>
             <div class="col-md-3">
-                <label class="form-label">{{ form.height_cm.label }}</label>
-                {{ form.height_cm }}
-                {% if form.height_cm.errors %}<div class="text-danger small">{{ form.height_cm.errors }}</div>{% endif %}
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">{{ form.weight_kg.label }}</label>
-                {{ form.weight_kg }}
-                {% if form.weight_kg.errors %}<div class="text-danger small">{{ form.weight_kg.errors }}</div>{% endif %}
+                <label class="form-label">{{ form.bmi.label }}</label>
+                {{ form.bmi }}
+                <div class="form-text">Underweight &lt;18.5 &nbsp;|&nbsp; Normal 18.5–24.9 &nbsp;|&nbsp; Overweight 25–29.9 &nbsp;|&nbsp; Obese ≥30</div>
+                {% if form.bmi.errors %}<div class="text-danger small">{{ form.bmi.errors }}</div>{% endif %}
             </div>
         </div>
 
@@ -47,11 +43,13 @@
             <div class="col-md-3">
                 <label class="form-label">{{ form.cholesterol_level.label }}</label>
                 {{ form.cholesterol_level }}
+                <div class="form-text">Normal &lt;200 &nbsp;|&nbsp; Borderline 200–239 &nbsp;|&nbsp; High ≥240</div>
                 {% if form.cholesterol_level.errors %}<div class="text-danger small">{{ form.cholesterol_level.errors }}</div>{% endif %}
             </div>
             <div class="col-md-3">
                 <label class="form-label">{{ form.glucose_level.label }}</label>
                 {{ form.glucose_level }}
+                <div class="form-text">Normal &lt;100 &nbsp;|&nbsp; Prediabetes 100–125 &nbsp;|&nbsp; Diabetes ≥126</div>
                 {% if form.glucose_level.errors %}<div class="text-danger small">{{ form.glucose_level.errors }}</div>{% endif %}
             </div>
         </div>
@@ -116,8 +114,8 @@
     <h6>Inputs Summary</h6>
     <ul class="list-unstyled small text-muted">
         <li><strong>Age:</strong> {{ result.age_years }} years &nbsp;|&nbsp; <strong>Sex:</strong> {{ result.get_gender_display }}</li>
-        <li><strong>Height:</strong> {{ result.height_cm }} cm &nbsp;|&nbsp; <strong>Weight:</strong> {{ result.weight_kg }} kg</li>
-        <li><strong>BP:</strong> {{ result.systolic_bp }}/{{ result.diastolic_bp }} mmHg &nbsp;|&nbsp; <strong>Cholesterol:</strong> {{ result.get_cholesterol_level_display }} &nbsp;|&nbsp; <strong>Glucose:</strong> {{ result.get_glucose_level_display }}</li>
+        <li><strong>BMI:</strong> {{ result.bmi|floatformat:1 }} kg/m²</li>
+        <li><strong>BP:</strong> {{ result.systolic_bp }}/{{ result.diastolic_bp }} mmHg &nbsp;|&nbsp; <strong>Cholesterol:</strong> {{ result.cholesterol_level|floatformat:0 }} mg/dL &nbsp;|&nbsp; <strong>Glucose:</strong> {{ result.glucose_level|floatformat:0 }} mg/dL</li>
         <li><strong>Uric Acid:</strong> {{ result.uric_acid }} mg/dL</li>
         <li><strong>Physical Activity:</strong> {{ result.get_physical_activity_display }} &nbsp;|&nbsp; <strong>Lifestyle:</strong> {{ result.get_lifestyle_display }} &nbsp;|&nbsp; <strong>Smoking:</strong> {{ result.get_smoking_level_display }}</li>
         <li><strong>Genetic (family history):</strong> {% if result.genetic %}Yes{% else %}No{% endif %}</li>
@@ -127,6 +125,157 @@
         <strong>not</strong> constitute a medical diagnosis. Please consult a qualified healthcare professional.
     </p>
 </div>
+
+{# ── AI Recommendations ── #}
+<div class="card p-4 mt-4">
+    <div class="d-flex align-items-center justify-content-between mb-1">
+        <div>
+            <h5 class="mb-0">AI Health Recommendations</h5>
+            <p class="text-muted small mb-0">Personalised suggestions based on your results. You decide what to act on.</p>
+        </div>
+        <button class="btn btn-dark btn-sm" id="suggest-btn" onclick="loadSuggestions()">
+            Get Suggestions
+        </button>
+    </div>
+
+    <div id="suggest-loading" class="text-center py-4" style="display:none;">
+        <div class="spinner-border spinner-border-sm text-secondary me-1"></div>
+        <span class="text-muted small">AI is analysing your health profile…</span>
+    </div>
+
+    <div id="suggest-error" class="alert alert-warning mt-3 mb-0" style="display:none;"></div>
+
+    <div id="suggest-cards" class="row g-3 mt-1"></div>
+
+    <div id="action-plan" class="mt-3 p-3 rounded" style="display:none; background:#f0fff4; border-left:4px solid #198754;">
+        <h6 id="plan-heading" class="mb-2 text-success">Your Action Plan</h6>
+        <ul id="plan-list" class="mb-0 small ps-3"></ul>
+    </div>
+</div>
+
+<script>
+(function(){
+    const RECORD_ID = {{ result.pk }};
+    const CSRF = '{{ csrf_token }}';
+    const URL  = "{% url 'ai_suggestions' %}";
+
+    const COLORS = {Diet:'success', Exercise:'primary', Medical:'danger', Lifestyle:'warning'};
+    const ICONS  = {Diet:'🥗', Exercise:'🏃', Medical:'🏥', Lifestyle:'💡'};
+
+    let total = 0, decided = 0, accepted = [];
+
+    window.loadSuggestions = function() {
+        const btn     = document.getElementById('suggest-btn');
+        const loading = document.getElementById('suggest-loading');
+        const errBox  = document.getElementById('suggest-error');
+        const cards   = document.getElementById('suggest-cards');
+
+        btn.disabled = true;
+        btn.textContent = 'Loading…';
+        loading.style.display = 'block';
+        errBox.style.display  = 'none';
+        cards.innerHTML = '';
+
+        fetch(URL, {
+            method: 'POST',
+            headers: {'Content-Type':'application/json','X-CSRFToken':CSRF},
+            body: JSON.stringify({record_id: RECORD_ID}),
+        })
+        .then(r => r.json())
+        .then(data => {
+            loading.style.display = 'none';
+            if (data.error) {
+                errBox.textContent   = data.error;
+                errBox.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = 'Try Again';
+                return;
+            }
+            btn.style.display = 'none';
+            render(data.suggestions || []);
+        })
+        .catch(() => {
+            loading.style.display = 'none';
+            errBox.textContent   = 'Network error — please try again.';
+            errBox.style.display = 'block';
+            btn.disabled = false;
+            btn.textContent = 'Try Again';
+        });
+    };
+
+    function render(suggestions) {
+        const cards = document.getElementById('suggest-cards');
+        total   = suggestions.length;
+        decided = 0;
+        accepted = [];
+
+        suggestions.forEach(function(s, i) {
+            var color = COLORS[s.category] || 'secondary';
+            var icon  = ICONS[s.category]  || '💡';
+            var col   = document.createElement('div');
+            col.className = 'col-md-6';
+            col.innerHTML =
+                '<div class="card p-3 h-100" id="sc-' + i + '" style="transition:all .2s;">' +
+                  '<div class="mb-2"><span class="badge bg-' + color + '">' + icon + ' ' + esc(s.category) + '</span></div>' +
+                  '<h6 class="mb-1">' + esc(s.title) + '</h6>' +
+                  '<p class="text-muted small mb-3">' + esc(s.detail) + '</p>' +
+                  '<div class="mt-auto d-flex gap-2">' +
+                    '<button class="btn btn-sm btn-success" onclick="decide(' + i + ',\'accept\')" data-title="' + esc(s.title) + '">✓ I\'ll try this</button>' +
+                    '<button class="btn btn-sm btn-outline-secondary" onclick="decide(' + i + ',\'skip\')">✗ Skip</button>' +
+                  '</div>' +
+                '</div>';
+            cards.appendChild(col);
+        });
+    }
+
+    window.decide = function(i, choice) {
+        var card = document.getElementById('sc-' + i);
+        card.querySelectorAll('button').forEach(function(b){ b.disabled = true; });
+
+        if (choice === 'accept') {
+            card.style.borderLeft = '4px solid #198754';
+            card.style.background = '#f0fff4';
+            var title = card.querySelector('[data-title]').dataset.title;
+            accepted.push(title);
+        } else {
+            card.style.opacity = '0.45';
+        }
+
+        decided++;
+        if (decided === total) showPlan();
+    };
+
+    function showPlan() {
+        var plan    = document.getElementById('action-plan');
+        var heading = document.getElementById('plan-heading');
+        var list    = document.getElementById('plan-list');
+        list.innerHTML = '';
+
+        if (accepted.length === 0) {
+            plan.style.borderColor = '#adb5bd';
+            plan.style.background  = '#f8f9fa';
+            heading.className      = 'mb-2 text-muted';
+            heading.textContent    = 'No recommendations selected.';
+        } else {
+            heading.textContent = 'Your Action Plan';
+            accepted.forEach(function(t) {
+                var li = document.createElement('li');
+                li.textContent = t;
+                list.appendChild(li);
+            });
+        }
+
+        plan.style.display = 'block';
+        plan.scrollIntoView({behavior:'smooth', block:'nearest'});
+    }
+
+    function esc(str) {
+        var d = document.createElement('div');
+        d.textContent = str || '';
+        return d.innerHTML;
+    }
+})();
+</script>
 {% endif %}
 
 {% endblock %}

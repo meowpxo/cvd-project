@@ -12,6 +12,9 @@ FEATURE_COLUMNS = [
     "smoke", "alco", "active",
 ]
 
+# Average heights used to back-calculate weight from BMI when height is not stored
+_AVG_HEIGHT_CM = {0: 160.0, 1: 170.0}  # female=160, male=170
+
 _model = None
 _scaler = None
 
@@ -29,29 +32,47 @@ def _load():
     return _model, _scaler
 
 
+def _cholesterol_category(mg_dl):
+    """Convert total cholesterol mg/dL to the 1/2/3 category the model was trained on."""
+    if mg_dl < 200:
+        return 1
+    if mg_dl < 240:
+        return 2
+    return 3
+
+
+def _glucose_category(mg_dl):
+    """Convert fasting blood glucose mg/dL to the 1/2/3 category the model was trained on."""
+    if mg_dl < 100:
+        return 1
+    if mg_dl < 126:
+        return 2
+    return 3
+
+
 def predict(record):
     """
     record: a PredictionRecord instance (unsaved is fine) with the input fields set.
     Returns (prediction: int 0/1, probability: float 0..1)
 
-    Field mapping to the trained model's binary features:
-      smoking_level (0/1/2) -> smoke (0 = non-smoker, 1/2 = smoker)
-      lifestyle     (0/1/2) -> alco  (0 = lower, 1/2 = higher lifestyle risk)
-      physical_activity (0/1/2) -> active (0 = lower, 1/2 = more active)
-    uric_acid and genetic are stored in the DB but not used by this model
-    (model was trained on the Kaggle cardio dataset which lacks those columns).
+    BMI → height/weight: uses gender-based average height to back-calculate weight.
+    cholesterol_level (mg/dL) → mapped to 1/2/3 category for the model.
+    glucose_level     (mg/dL) → mapped to 1/2/3 category for the model.
     """
     model, scaler = _load()
+
+    height_cm = _AVG_HEIGHT_CM.get(record.gender, 165.0)
+    weight_kg = record.bmi * (height_cm / 100) ** 2
 
     features = pd.DataFrame([[
         record.age_years,
         record.gender,
-        record.height_cm,
-        record.weight_kg,
+        height_cm,
+        weight_kg,
         record.systolic_bp,
         record.diastolic_bp,
-        record.cholesterol_level,
-        record.glucose_level,
+        _cholesterol_category(record.cholesterol_level),
+        _glucose_category(record.glucose_level),
         1 if record.smoking_level > 0 else 0,
         1 if record.lifestyle > 0 else 0,
         1 if record.physical_activity > 0 else 0,
