@@ -30,3 +30,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.code-workspace
+
+# Local run script (contains API key — never commit)
+run.ps1
